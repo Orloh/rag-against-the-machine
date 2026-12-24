@@ -1,0 +1,34 @@
+# Python artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Virtual environments and caches
+.venv/
+venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Data and generated artifacts (supplied/generated during evaluation)
+data/raw/
+data/processed/
+data/datasets/
+data/output/
+*.zip
+*.zip:Zone.Identifier
+*.pdf:Zone.Identifier
+
+# Model weights and local caches
+models/
+.cache/
+huggingface/
+
+# Local evaluation binary
+moulinette
+moulinette-*
