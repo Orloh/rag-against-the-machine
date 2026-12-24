@@ -19,7 +19,7 @@
 - `questions.md`, `summary.md`: Study questions and grounded design notes.
 
 ## Plan -> Build Workflow
-- **Plan agent** (`opencode/glm-5.3`): Define interfaces, data structures, edge cases, and atomic numbered tasks with clear verification criteria in `docs/plans/` (see `docs/plans/README.md`). It may only edit project files under `docs/plans/` (plus OpenCode's internal plan files under `~/.opencode/plan/` when explicitly requested); do not modify `src/`, `tests/`, or reference docs such as `docs/01-problem.md` / `docs/02-architecture.md`.
+- **Plan agent** (`opencode/glm-5.3`): Define interfaces, data structures, edge cases, and atomic numbered tasks with clear verification criteria in `docs/plans/` (see `docs/plans/README.md`). It may edit `docs/**` (including `docs/01-problem.md` and `docs/02-architecture.md`) plus OpenCode's internal plan files under `~/.opencode/plan/`; do not modify `src/` or `tests/`.
 - **Build agent** (`opencode/deepseek-v4.1-flash`, default): Follow the referenced file in `docs/plans/` one task at a time. Run the test, lint, and typecheck commands after each task, and stop and ask (or suggest the `debug` subagent) if the same error fails twice in a row.
 - **Debug subagent** (`opencode/kimi-k3.1-pro`, read-only): Invoke only for stubborn bugs. Give it the failing command, error output, relevant paths, and expected invariant; it cannot edit files, so Build applies the fix.
 - Root `opencode.jsonc` configures agent models/permissions; do not work around agent permission rules.

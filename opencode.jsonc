@@ -8,7 +8,7 @@
       "model": "opencode/glm-5.3",
       "permissions": [
         { "action": "edit", "resource": "*", "effect": "deny" },
-        { "action": "edit", "resource": "docs/plans/**", "effect": "allow" },
+        { "action": "edit", "resource": "docs/**", "effect": "allow" },
         { "action": "edit", "resource": "~/.opencode/plan/**", "effect": "allow" },
         { "action": "shell", "resource": "*", "effect": "ask" }
       ]
