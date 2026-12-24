@@ -151,7 +151,7 @@ TOML/YAML/JSON/JSONL/TXT, CMake/Dockerfiles/INI.
 
 ## Chunking
 
-Two mandatory strategies:
+Two mandatory structure-aware strategies plus a plain-text fallback:
 
 - **Python** (AST/structure): module -> class -> function/method. Keep decorators
   (e.g. `@triton.jit`, `@support_torch_compile`, `@pytest.fixture`), signature,
@@ -174,7 +174,7 @@ Extension dispatch for the corpus:
   Dockerfiles) -> text/fallback chunker honoring `--max_chunk_size` and raw-file
   offsets, enriched with path/top-level context.
 
-Both honour `--max_chunk_size` (default 2000 characters). Smaller chunks are allowed;
+All chunkers honour `--max_chunk_size` (default 2000 characters). Smaller chunks are allowed;
 report their effect on recall@k. Overlap is optional and small (e.g. 10-20% only where
 structure gives no clean cut); it counts toward max size and duplicate coverage can
 crowd top-k. Prefer structure-aware boundaries.
@@ -183,6 +183,36 @@ Offsets (`first_character_index` / `last_character_index`) are character offsets
 the raw file (not line/token numbers), must be valid within file bounds, and every
 emitted span must satisfy `last_character_index - first_character_index <= 2000`
 (grader `max_context_length`). One over-long source invalidates the entire output.
+Intervals are **half-open** `[first_character_index, last_character_index)`: width is
+`last - first`, bounds require `0 <= first <= last <= len(raw_file_text)`, and empty
+spans (`first == last`) must never be emitted.
+
+## Index Persistence Format
+
+Persist the index under `data/processed/index/`:
+
+- `manifest.json` — index version/hash, chunker/tokenizer/scorer versions, corpus
+  stats, timestamps.
+- `chunks.jsonl` — one chunk record per line:
+  ```json
+  {
+    "chunk_id": 0,
+    "file_path": "data/raw/vllm-0.10.1/docs/features/lora.md",
+    "first_character_index": 0,
+    "last_character_index": 1200,
+    "kind": "markdown",
+    "heading_path": ["LoRA Adapters", "Serving"],
+    "identifiers": [],
+    "docstring": "",
+    "body": "<raw span text>",
+    "path_tokens": ["docs", "features", "lora", "md"]
+  }
+  ```
+- `postings.json` — inverted index mapping each term to its postings list.
+
+`kind` is one of `python`, `markdown`, or `text`. Write the index atomically (build
+in a temporary directory, then rename into place) so a failed run never leaves a
+partial or corrupt index.
 
 ## Retrieval Requirements and Invariants
 
@@ -192,7 +222,7 @@ emitted span must satisfy `last_character_index - first_character_index <= 2000`
   without rewriting indexing/plumbing.
 - Lexical index structure: chunk records (`file_path`, offsets, doc length,
   heading/context fields) plus inverted index `term -> postings`; keep structures
-  sparse/inverted and persist under `data/processed/`.
+  sparse/inverted and persist under `data/processed/` using the format above.
 - Indexing: at most 5 minutes for whole corpus; one pass, avoid dense matrices.
 - Retrieval: at most 90 seconds for 200 questions; load index once per
   `search_dataset`, never per query; do not load Qwen during retrieval.

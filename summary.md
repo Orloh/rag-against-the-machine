@@ -3,6 +3,9 @@
 Model answers grounded in `en.subject.rag.pdf` for the questions in `questions.md`.
 Progress: Q1–Q4 answered; Q5–Q13 pending.
 
+Implementation source of truth: see `docs/02-architecture.md`; this file tracks study
+answers and defense notes.
+
 ## 1. Why RAG, and the four stages
 
 A language model is frozen in time: everything it "knows" was fixed when training
