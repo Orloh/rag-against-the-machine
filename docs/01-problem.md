@@ -20,6 +20,11 @@ model stays frozen; the external corpus is indexed and retrieved, and only selec
 snippets are injected into the prompt. Grading prioritizes retrieval quality,
 grounding, and prompt strategy over perfect final phrasing.
 
+The corpus is polyglot: Python-dominant (including Triton GPU kernels written as
+Python), plus CUDA/C++/CUTLASS/HIP sources, shell scripts, MkDocs Markdown, Jinja
+templates, and TOML/YAML/JSON/CMake/Docker configs. Chunking and tokenization must
+therefore be code-aware beyond Python (see `docs/02-architecture.md`).
+
 ## Authoritative References
 
 - `en.subject.rag.pdf` — authoritative subject specification.

@@ -127,16 +127,52 @@ boundaries, catch `FileNotFoundError`/`OSError`, `json.JSONDecodeError`, and Pyd
   Description, Instructions, Resources incl. AI usage, architecture, chunking,
   retrieval, performance analysis, design decisions, challenges, examples.
 
+## Corpus Profile
+
+The supplied corpus (`data/raw/vllm-0.10.1/`) is a polyglot codebase. Sampled
+survey (not exhaustive counts):
+
+- `vllm/` — main Python package (engine, models, entrypoints, v1, lora, attention);
+  includes Triton GPU kernels written in Python (`@triton.jit`).
+- `csrc/` — CUDA/C++ kernels and bindings (`.cu`, `.cuh`, `.cpp`, `.h`, `.hpp`),
+  including CUTLASS extensions and HIP/ROCm conditionals; often large single units.
+- `tests/` — large pytest suite mirroring source, kernels, models, entrypoints.
+- `docs/` — MkDocs Markdown site: features, configuration, design, serving, training;
+  YAML front matter, fenced code blocks, tables, admonitions, snippet includes,
+  cross-references; some `.js` theme helpers.
+- `examples/` — Python scripts, `.sh` launchers, `.jinja` chat/tool templates, Helm
+  charts; `benchmarks/` — scripts and JSON configs/schemas.
+- `cmake/`, `tools/`, `docker/`, `requirements/`, `.github/`, `.buildkite/`, root
+  configs (`pyproject.toml`, `setup.py`, `mkdocs.yaml`, `README.md`).
+
+Dominant languages/formats: Python (largest share, modern typed Python with
+decorators/dataclasses/Pydantic), CUDA/C++/HIP/CUTLASS, shell, Markdown, Jinja,
+TOML/YAML/JSON/JSONL/TXT, CMake/Dockerfiles/INI.
+
 ## Chunking
 
 Two mandatory strategies:
 
-- **Python** (AST/structure): module -> class -> function/method. Keep decorators,
-  signature, docstring, and body together; preserve identifiers verbatim; split
-  oversized units further and never exceed max size.
+- **Python** (AST/structure): module -> class -> function/method. Keep decorators
+  (e.g. `@triton.jit`, `@support_torch_compile`, `@pytest.fixture`), signature,
+  docstring, and body together; handle nested classes, dataclasses, long modules, and
+  license headers; preserve identifiers verbatim; split oversized units further and
+  never exceed max size.
 - **Markdown/text**: headings -> paragraphs. Never split fenced code blocks or
   tables; carry the nearest heading/full heading path so fragments remain
-  self-contained and searchable. Split oversized units further.
+  self-contained and searchable. Preserve MkDocs-specific syntax: YAML front matter,
+  indented admonition code blocks (`??? code` + 4-space indent), tables
+  (`compatibility_matrix.md`), and snippet includes (`--8<--`). Split oversized units
+  further.
+
+Extension dispatch for the corpus:
+
+- `.py` -> Python AST/structure chunker (including Triton-in-Python files).
+- `.md` -> Markdown/text-aware chunker.
+- `.cu`, `.cuh`, `.cpp`, `.h`, `.hpp`, `.sh`, `.jinja`, `.cmake`, `CMakeLists.txt`,
+  and config/data formats (`.toml`, `.yaml`, `.yml`, `.json`, `.jsonl`, `.txt`,
+  Dockerfiles) -> text/fallback chunker honoring `--max_chunk_size` and raw-file
+  offsets, enriched with path/top-level context.
 
 Both honour `--max_chunk_size` (default 2000 characters). Smaller chunks are allowed;
 report their effect on recall@k. Overlap is optional and small (e.g. 10-20% only where
@@ -165,10 +201,18 @@ emitted span must satisfy `last_character_index - first_character_index <= 2000`
 - `file_path` must match the corpus path verbatim relative to project root:
   `data/raw/vllm-0.10.1/...` (grader compares strings; another prefix never matches,
   and a result in another file never counts).
-- Code-aware indexing: emit raw identifiers and snake_case/camelCase split variants
-  using the **same tokenizer at index and query time**; index docstrings/comments,
-  full heading paths, class/module names, path tokens; avoid naive prose stopword
-  lists (code contains `self`/`def`/`return`).
+- Code-aware indexing: emit raw identifiers and split variants using the **same
+  tokenizer at index and query time**; index docstrings/comments, full heading paths,
+  class/module names, path tokens; avoid naive prose stopword lists (code contains
+  `self`/`def`/`return`). Handle identifier styles across the corpus: Python
+  `snake_case`, `__dunder__`, `TYPE_CHECKING`; CUDA/C++ `camelCase`, `UPPER_SNAKE`,
+  CUTLASS/namespace/template symbols, `__nv_bfloat16`, `sm100_mla`; Jinja/YAML/JSON
+  keys (`max_tokens`, `tensor_parallel_size`); keep raw tokens.
+- Path tokens are high-value (`llama.py`, `lora.md`, `automatic_prefix_caching.md`,
+  kernel config filenames such as `E=8,N=14336,...`). Handle corpus noise: repeated
+  SPDX/license headers carry little signal, and tests/examples can near-duplicate
+  library source; rely on BM25 length normalization and field weighting, and prefer
+  source over tests on score ties.
 - Field weighting (e.g. BM25F/weighted TF): code identifier/signature > docstring >
   body > path; docs heading path > body > path. Validate changes with `evaluate`.
 - Enrichment is indexed/searchable but reported spans remain valid raw-file offsets.
