@@ -21,8 +21,10 @@ data/processed/
 data/datasets/
 data/output/
 *.zip
-*.zip:Zone.Identifier
-*.pdf:Zone.Identifier
+*:Zone.Identifier
+
+# Subject materials
+en.subject.rag.pdf
 
 # Model weights and local caches
 models/
