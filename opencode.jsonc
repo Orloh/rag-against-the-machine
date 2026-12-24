@@ -1,0 +1,34 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "default_agent": "build",
+  "agents": {
+    "plan": {
+      "description": "Architecture, specs, edge cases, and task breakdown before writing code",
+      "mode": "primary",
+      "model": "opencode/glm-5.3",
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "edit", "resource": "docs/plans/**", "effect": "allow" },
+        { "action": "shell", "resource": "*", "effect": "ask" }
+      ]
+    },
+    "build": {
+      "description": "Fast, high-allowance implementation, refactoring, and test-fix loops",
+      "mode": "primary",
+      "model": "opencode/deepseek-v4.1-flash",
+      "permissions": [
+        { "action": "subagent", "resource": "debug", "effect": "allow" },
+        { "action": "shell", "resource": "git push *", "effect": "ask" },
+        { "action": "shell", "resource": "rm *", "effect": "ask" }
+      ]
+    },
+    "debug": {
+      "description": "Deep reasoning reviewer for stubborn bugs in chunking, retrieval, offsets, or failing tests",
+      "mode": "subagent",
+      "model": "opencode/kimi-k3.1-pro",
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" }
+      ]
+    }
+  }
+}
