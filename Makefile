@@ -1,4 +1,4 @@
-.PHONY: install run debug clean lint lint-strict
+.PHONY: install run debug clean lint lint-ruff lint-flake8 lint-strict
 
 install:
 	uv sync
@@ -11,14 +11,20 @@ debug:
 
 clean:
 	rm -rf data/processed .pytest_cache .mypy_cache .flake8_cache \
-		build dist *.egg-info src/__pycache__ tests/__pycache__
+		.ruff_cache build dist *.egg-info src/__pycache__ tests/__pycache__
 
-lint:
-	uv run flake8 .
+lint: lint-ruff
 	uv run mypy . --warn-return-any --warn-unused-ignores \
 		--ignore-missing-imports --disallow-untyped-defs \
 		--check-untyped-defs
+	$(MAKE) lint-flake8
 
-lint-strict:
+lint-ruff:
+	uv run ruff check .
+
+lint-flake8:
 	uv run flake8 .
+
+lint-strict: lint-ruff
 	uv run mypy --strict src
+	$(MAKE) lint-flake8

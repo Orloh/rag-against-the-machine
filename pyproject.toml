@@ -15,6 +15,7 @@ dev = [
     "flake8>=7.0.0",
     "mypy>=1.11.0",
     "pytest>=8.0.0",
+    "ruff>=0.17.0",
 ]
 
 [tool.uv]
@@ -33,3 +34,17 @@ exclude = [
     "^build/",
     "^dist/",
 ]
+warn_return_any = true
+warn_unused_ignores = true
+ignore_missing_imports = true
+disallow_untyped_defs = true
+check_untyped_defs = true
+disallow_untyped_calls = true
+disallow_untyped_decorators = true
+disallow_any_generics = true
+warn_redundant_casts = true
+warn_unreachable = true
+warn_unused_configs = true
+strict_equality = true
+no_implicit_optional = true
+no_implicit_reexport = true

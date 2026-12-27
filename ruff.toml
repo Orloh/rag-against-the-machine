@@ -1,0 +1,29 @@
+# Ruff configuration. Core E/W/F rules mirror .flake8 so the authoritative
+# `uv run flake8 .` gate stays green; additional rule families keep code modern.
+line-length = 79
+target-version = "py310"
+
+exclude = [
+    ".git",
+    ".venv",
+    "venv",
+    "__pycache__",
+    "data",
+    "moulinette",
+    "build",
+    "dist",
+]
+
+[lint]
+# Ruff gates most pycodestyle E/W spacing rules behind preview; flake8 enables
+# them by default, so preview is required to report the same violations.
+preview = true
+
+# flake8's default rule families (pycodestyle E/W + pyflakes F) plus:
+# UP (pyupgrade), B (bugbear), C4 (comprehensions), SIM (simplify), I (isort).
+select = ["E", "W", "F", "UP", "B", "C4", "SIM", "I"]
+
+# flake8's default ignore list is E121,E123,E126,E226,E24,E704,W503,W504.
+# Only E226 and E24 need listing: ruff does not implement the others and
+# rejects unknown rule selectors in config.
+ignore = ["E226", "E24"]

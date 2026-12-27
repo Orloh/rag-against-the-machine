@@ -3,8 +3,14 @@
 ## Commands (run verbatim before finishing a task)
 - Install: `uv sync`
 - Test: `uv run pytest`
-- Lint: `uv run flake8 .`
+- Lint (primary, run first): `uv run ruff check .`
+- Lint (authoritative gate, run last): `uv run flake8 .`
 - Typecheck: `uv run mypy . --warn-return-any --warn-unused-ignores --ignore-missing-imports --disallow-untyped-defs --check-untyped-defs`
+
+Ruff (`ruff.toml`) is the main linter for development and enforces E/W/F parity
+with flake8 plus UP/B/C4/SIM/I rules; flake8 (`.flake8`) must pass as the final
+gate. Mypy strictness options live in `[tool.mypy]` (`pyproject.toml`).
+`make lint` runs ruff, mypy, then flake8 last.
 
 ## Repository Structure
 - `docs/01-problem.md`: Problem statement, scope, and non-goals.
