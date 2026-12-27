@@ -192,7 +192,8 @@ spans (`first == last`) must never be emitted.
 Persist the index under `data/processed/index/`:
 
 - `manifest.json` — index version/hash, chunker/tokenizer/scorer versions, corpus
-  stats, timestamps.
+  stats, timestamps, and per-file source hashes (`files`: relative path -> SHA-256
+  of raw file bytes).
 - `chunks.jsonl` — one chunk record per line:
   ```json
   {
@@ -205,14 +206,17 @@ Persist the index under `data/processed/index/`:
     "identifiers": [],
     "docstring": "",
     "body": "<raw span text>",
-    "path_tokens": ["docs", "features", "lora", "md"]
+    "path_tokens": ["docs", "features", "lora", "md"],
+    "content_hash": "<sha256 of body>"
   }
   ```
 - `postings.json` — inverted index mapping each term to its postings list.
 
-`kind` is one of `python`, `markdown`, or `text`. Write the index atomically (build
-in a temporary directory, then rename into place) so a failed run never leaves a
-partial or corrupt index.
+`kind` is one of `python`, `markdown`, or `text`. `content_hash` and per-file source
+hashes provide deterministic cache/incremental-invalidation keys. Write the index
+atomically (build in a temporary directory, then rename into place) so a failed run
+never leaves a partial or corrupt index. Future vector index files sit alongside
+`postings.json` under the same directory.
 
 ## Retrieval Requirements and Invariants
 

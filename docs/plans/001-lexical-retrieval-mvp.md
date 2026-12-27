@@ -70,7 +70,8 @@ Each chunk is one JSON line in `chunks.jsonl`:
   "identifiers": [],
   "docstring": "",
   "body": "<raw span text>",
-  "path_tokens": ["docs", "features", "lora", "md"]
+  "path_tokens": ["docs", "features", "lora", "md"],
+  "content_hash": "<sha256 of body>"
 }
 ```
 
@@ -78,6 +79,8 @@ Each chunk is one JSON line in `chunks.jsonl`:
 - `body` is the exact raw text of the span (needed later for generation).
 - `identifiers`, `docstring`, and `heading_path` are enrichment fields for BM25F.
 - `path_tokens` are derived from `file_path`.
+- `content_hash` is the deterministic SHA-256 hex digest of `body`, used for
+  deduplication, cache keys, and incremental invalidation.
 
 ### Offset semantics
 
@@ -108,7 +111,9 @@ Pipeline:
 
 Persist under `data/processed/index/`:
 
-- `manifest.json` — index version/hash, chunker/tokenizer/scorer versions, corpus stats, timestamps.
+- `manifest.json` — index version/hash, chunker/tokenizer/scorer versions, corpus
+  stats, timestamps, and per-file source hashes (`files`: relative path -> SHA-256
+  of raw file bytes) for cache invalidation and incremental indexing.
 - `chunks.jsonl` — one chunk record per line.
 - `postings.json` — inverted index mapping each term to its postings list.
 
@@ -122,6 +127,23 @@ Implement BM25F over field-tagged term frequencies:
 - Markdown chunks: `heading_path` 3.0, `body` 1.0, `path` 1.5.
 - `k1 = 1.5`, `b = 0.75`.
 - Field weights are initial values; tune only with `evaluate` after the baseline works.
+
+### Future-proofing for bonuses
+
+Keep plan 001 mandatory-only (do not implement bonuses yet), but preserve these
+hooks so later bonus plans do not require rework:
+
+- Persist deterministic version/hash metadata (`manifest.json`) and per-file/per-chunk
+  hashes for cache invalidation and incremental indexing.
+- Keep raw `body` and enrichment fields so the semantic embedding text contract can
+  be defined later without re-chunking or re-reading the corpus.
+- Keep chunker, tokenizer, and scorer boundaries modular so hybrid/vector scoring can
+  be added alongside BM25F without rewriting indexing or retrieval plumbing.
+- Keep the persistence layout extensible: future vector index files can sit beside
+  `postings.json` under `data/processed/index/`; lexical retrieval must not assume it
+  is the only index.
+- Document cache-key inputs now: query, `k`, and index version/hash (plus model/config
+  version for semantic caches later).
 
 ### CLI and output naming
 
@@ -214,11 +236,12 @@ Implement `src/tokenizer.py` exactly as specified above.
 Implement `src/index.py`:
 
 - Walk the corpus deterministically (sorted paths).
-- Build chunk records and postings.
-- Persist `manifest.json`, `chunks.jsonl`, `postings.json` atomically.
+- Build chunk records (including per-chunk `content_hash`) and postings.
+- Persist `manifest.json` (with per-file source hashes), `chunks.jsonl`,
+  `postings.json` atomically.
 - Load the index once per `search_dataset` run.
 
-**Verification:** indexing the full corpus completes within 5 minutes; a failed run leaves no partial index.
+**Verification:** indexing the full corpus completes within 5 minutes; a failed run leaves no partial index; manifest and chunk records contain deterministic hashes.
 
 ### Task 6 — Retrieval
 
