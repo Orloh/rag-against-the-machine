@@ -31,6 +31,7 @@
 - Pydantic for data exchanged between stages; Python Fire CLI; tqdm for long operations; type hints and PEP 257 docstrings; use context managers and never crash with an unhandled traceback.
 - Never hard-code paths; all inputs/outputs are CLI arguments; never leave partially written outputs.
 - Do not commit subject materials, data, model weights, generated outputs, or the moulinette binary.
+- Keep modules cohesive and focused on a single responsibility; when a module handles distinct formats or domains (e.g, docs vs code), split it into a subpackage with a thin `__init__.py` public interface.
 
 ## Hard Invariants (always apply)
 - `file_path` must match corpus path verbatim: `data/raw/vllm-0.10.1/...`.
