@@ -1,7 +1,6 @@
 """Pydantic data models exchanged between RAG stages."""
 
 import uuid
-from typing import List
 
 from pydantic import BaseModel, Field
 
@@ -24,14 +23,14 @@ class UnansweredQuestion(BaseModel):
 class AnsweredQuestion(UnansweredQuestion):
     """Question with ground-truth sources and answer."""
 
-    sources: List[MinimalSource]
+    sources: list[MinimalSource]
     answer: str
 
 
 class RagDataset(BaseModel):
     """Dataset of answered and/or unanswered questions."""
 
-    rag_questions: List[AnsweredQuestion | UnansweredQuestion]
+    rag_questions: list[AnsweredQuestion | UnansweredQuestion]
 
 
 class MinimalSearchResults(BaseModel):
@@ -39,7 +38,7 @@ class MinimalSearchResults(BaseModel):
 
     question_id: str
     question: str
-    retrieved_sources: List[MinimalSource]
+    retrieved_sources: list[MinimalSource]
 
 
 class MinimalAnswer(MinimalSearchResults):
@@ -51,12 +50,12 @@ class MinimalAnswer(MinimalSearchResults):
 class StudentSearchResults(BaseModel):
     """Output envelope for search_dataset and search results."""
 
-    search_results: List[MinimalSearchResults]
+    search_results: list[MinimalSearchResults]
     k: int
 
 
 class StudentSearchResultsAndAnswer(BaseModel):
     """Output envelope for answer_dataset and answer results."""
 
-    search_results: List[MinimalAnswer]
+    search_results: list[MinimalAnswer]
     k: int
