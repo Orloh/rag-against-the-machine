@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 from collections.abc import Sequence
 from typing import Literal
@@ -76,6 +77,7 @@ class Chunk(BaseModel):
     docstring: str = ""
     body: str
     path_tokens: list[str] = Field(default_factory=list)
+    content_hash: str = ""
 
 
 def path_tokens_for(file_path: str) -> list[str]:
@@ -154,6 +156,7 @@ def _make_chunk(
         end -= 1
     if start >= end:
         return None
+    body = text[start:end]
     return Chunk(
         chunk_id=0,
         file_path=file_path,
@@ -163,8 +166,9 @@ def _make_chunk(
         heading_path=list(heading_path),
         identifiers=list(identifiers),
         docstring=docstring,
-        body=text[start:end],
+        body=body,
         path_tokens=list(path_tokens),
+        content_hash=hashlib.sha256(body.encode("utf-8")).hexdigest(),
     )
 
 
