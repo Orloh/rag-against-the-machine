@@ -12,7 +12,7 @@ Suggested module boundaries under `src/` (run `uv run python -m src` as the entr
 point):
 
 - `models.py` — Pydantic models exchanged between stages (see below).
-- `chunking.py` — Python AST/structure chunker and Markdown/text chunker, returning
+- `chunking/` — Python AST/structure chunker and Markdown/text chunker, returning
   chunk spans with raw-file offsets and enriched searchable text.
 - `tokenizer.py` — code-aware tokenizer shared identically by indexing and query
   time.
