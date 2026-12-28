@@ -41,8 +41,8 @@ It re-exports:
 
 Private helpers (`_emit_span`, `_split_span`, `_make_chunk`, `_markdown_blocks`,
 `_markdown_chunks`, `_plain_chunks`, `_python_chunks`, `_PythonCollector`,
-`_KindSpec`, `_chunk_python`, `_chunk_markdown`, `_KIND_SPECS`) stay inside
-their modules.
+`_KindSpec`, `_chunk_python`, `_chunk_markdown`, `_KIND_SPECS`, `_Span`,
+`_LineSpan`, `_Block`) stay inside their modules.
 
 ## End-to-End Flow
 
@@ -91,7 +91,7 @@ _emit_span(chunks, text, file_path, start, end, kind, heading_path,
            identifiers, docstring, path_tokens, max_chunk_size)
         │
         ├── _split_span(text, start, end, max_chunk_size)
-        │       returns list[tuple[int, int]] of trimmed, non-empty spans
+        │       returns list[_Span] of trimmed, non-empty spans
         │
         └── for each (span_start, span_end):
                 _make_chunk(...)
@@ -111,6 +111,7 @@ placeholder `0` from `_make_chunk` is temporary.
 | Name | Purpose |
 | --- | --- |
 | `Kind` | `Literal["python", "markdown", "text"]` discriminant. |
+| `_Span` | Alias for `tuple[int, int]`: inclusive start, exclusive end character offsets into raw text. |
 | `MAX_SOURCE_CHARS` | Hard maximum span width, `2000`, matching the evaluator invariant. |
 | `SKIP_DIRS` | Directory names ignored by discovery/skip checks (`.git`, caches, `.venv`, `node_modules`, etc.). |
 | `BINARY_EXTENSIONS` | Suffix allow/deny list for obvious binary assets (`.png`, `.zip`, `.safetensors`, `.pt`, etc.). |
@@ -140,7 +141,7 @@ placeholder `0` from `_make_chunk` is temporary.
   `data/raw/vllm-0.10.1/docs/lora.md` →
   `["data", "raw", "vllm", "0", "10", "1", "docs", "lora", "md"]`.
 
-- **`_split_span(text, start, end, max_size) -> list[tuple[int, int]]`**
+- **`_split_span(text, start, end, max_size) -> list[_Span]`**
   Turns one raw span into span slices fitting `max_size`:
   1. Trim leading/trailing whitespace from the input bounds; return `[]` if
      empty.
@@ -244,7 +245,7 @@ one `_KindSpec` entry to `_KIND_SPECS` with its suffixes and chunker.
   leading spaces and closing hashes.
 - **`ADMONITION_RE`** matches `???`, `???+`, or `!!!` admonition starts.
 - **`FENCE_OPEN_RE`** captures indentation and fence run (backticks or tildes).
-- **`_line_spans(text) -> list[tuple[int, int, str]]`** splits with
+- **`_line_spans(text) -> list[_LineSpan]`** splits with
   `keepends=True`, accumulating `(line_start, line_end, raw_line)` character
   offsets; handles a trailing chunk if needed.
 - **`_line_content(raw_line) -> str`** strips only `\r`/`\n`, preserving
@@ -258,7 +259,7 @@ one `_KindSpec` entry to `_KIND_SPECS` with its suffixes and chunker.
 
 ### Markdown block parsing
 
-- **`_markdown_blocks(text) -> list[tuple[int, int, list[str]]]`**
+- **`_markdown_blocks(text) -> list[_Block]`**
   Scans lines and produces `(start, end, heading_path)` blocks:
   1. **YAML front matter:** if line 0 strips to `---`, scan to a closing `---`
      or `...`; emit the whole block with heading path `[]`.
@@ -303,7 +304,7 @@ one `_KindSpec` entry to `_KIND_SPECS` with its suffixes and chunker.
   takes `[:col_bytes]`, decodes back to characters (falling back to
   `errors="ignore"` for a cut multibyte sequence), and adds the line start.
 
-- **`_node_span(text, line_starts, node) -> tuple[int, int]`**
+- **`_node_span(text, line_starts, node) -> _Span`**
   Gets node start from `lineno`/`col_offset`. If the node has decorators, moves
   the start back to the first decorator's line start. Gets the end from
   `end_lineno`/`end_col_offset` when present, else `len(text)`. Returns

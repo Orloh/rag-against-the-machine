@@ -38,6 +38,7 @@ gate. Mypy strictness options live in `[tool.mypy]` (`pyproject.toml`).
 - Never hard-code paths; all inputs/outputs are CLI arguments; never leave partially written outputs.
 - Do not commit subject materials, data, model weights, generated outputs, or the moulinette binary.
 - Keep modules cohesive and focused on a single responsibility; when a module handles distinct formats or domains (e.g, docs vs code), split it into a subpackage with a thin `__init__.py` public interface.
+- Name recurring domain shapes with type aliases (`Kind`, `_Chunker`, `_Span`): when a compound type (tuple, Callable, Literal) appears in several signatures or hides field-order semantics, define one alias beside the concept and use it everywhere; keep aliases private (leading underscore) unless exported, and do not alias primitives that clear parameter names already document.
 
 ## Hard Invariants (always apply)
 - `file_path` must match corpus path verbatim: `data/raw/vllm-0.10.1/...`.
