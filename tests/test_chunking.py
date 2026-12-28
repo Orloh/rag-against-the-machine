@@ -7,6 +7,7 @@ from src.chunking import (
     chunk_file,
     chunk_text,
     discover_files,
+    infer_kind,
     path_tokens_for,
 )
 
@@ -24,6 +25,15 @@ def assert_invariants(
         assert end - start <= min(max_size, 2000)
         assert chunk.body == text[start:end]
         assert chunk.body.strip() == chunk.body
+
+
+def test_infer_kind_uses_suffix_registry() -> None:
+    """Known suffixes map to their kind; others default to text."""
+    assert infer_kind("pkg/mod.py") == "python"
+    assert infer_kind("docs/guide.MD") == "markdown"
+    assert infer_kind("docs/guide.markdown") == "markdown"
+    assert infer_kind("csrc/kernel.c") == "text"
+    assert infer_kind("pkg/notes.txt") == "text"
 
 
 def test_path_tokens_for() -> None:
