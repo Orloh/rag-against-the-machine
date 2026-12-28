@@ -8,7 +8,7 @@ corpus files become `Chunk` records.
 ```text
 src/chunking/
 ├── __init__.py    Public API re-exports
-├── base.py        Chunk model, constants, span splitting and construction
+├── base.py        Chunk model, type aliases, constants, span splitting and construction
 ├── router.py      File discovery, reading, kind registry/dispatch, chunk ids
 ├── documents.py   Markdown block detection and plain-text chunking
 └── code.py        Python AST chunking via _PythonCollector
@@ -96,8 +96,9 @@ _emit_span(chunks, text, file_path, start, end, kind, heading_path,
         └── for each (span_start, span_end):
                 _make_chunk(...)
                     ├── trims whitespace again, skips empty spans
-                    ├── builds Chunk(chunk_id=0 placeholder, ...)
-                    └── body = text[span_start:span_end]
+                    ├── body = text[span_start:span_end]
+                    ├── content_hash = sha256(body.encode("utf-8")).hexdigest()
+                    └── builds Chunk(chunk_id=0 placeholder, ...)
                 append non-None Chunk to chunks
 ```
 
@@ -132,6 +133,7 @@ placeholder `0` from `_make_chunk` is temporary.
 | `docstring` | Raw docstring (`clean=False`) for Python definitions; `""` otherwise. |
 | `body` | Exact slice `text[first_character_index:last_character_index]`. |
 | `path_tokens` | Lowercase alphanumeric tokens from `file_path`. |
+| `content_hash` | SHA-256 hex digest of `body.encode("utf-8")`, computed in `_make_chunk`. |
 
 ### Functions
 
@@ -160,8 +162,9 @@ placeholder `0` from `_make_chunk` is temporary.
 - **`_make_chunk(text, file_path, start, end, kind, heading_path,
   identifiers, docstring, path_tokens) -> Chunk | None`**
   Re-trims `[start, end)`, returns `None` for empty spans, otherwise creates a
-  `Chunk` with `body = text[start:end]`, copies sequence metadata into lists, and
-  leaves `chunk_id = 0`.
+  `Chunk` with `body = text[start:end]`, copies sequence metadata into lists,
+  computes `content_hash = hashlib.sha256(body.encode("utf-8")).hexdigest()`,
+  and leaves `chunk_id = 0`.
 
 - **`_emit_span(chunks, text, file_path, start, end, *, kind, heading_path,
   identifiers, docstring, path_tokens, max_chunk_size) -> None`**
@@ -239,8 +242,12 @@ one `_KindSpec` entry to `_KIND_SPECS` with its suffixes and chunker.
 
 ## Module: `documents.py`
 
-### Regexes and line helpers
+### Type aliases and regexes
 
+- **`_LineSpan`** is `tuple[int, int, str]`: `(start, end, raw_line)` with an
+  exclusive end offset.
+- **`_Block`** is `tuple[int, int, list[str]]`: `(start, end, heading_path)`
+  with an exclusive end offset.
 - **`HEADING_RE`** matches ATX headings `#`..`######` with optional up-to-3
   leading spaces and closing hashes.
 - **`ADMONITION_RE`** matches `???`, `???+`, or `!!!` admonition starts.
@@ -377,6 +384,8 @@ one `_KindSpec` entry to `_KIND_SPECS` with its suffixes and chunker.
 - Offsets are raw-file character offsets: `body == text[first:last]`.
 - Spans are trimmed (`body.strip() == body`), non-empty, and non-overlapping.
 - Width is capped at `min(requested_max_chunk_size, 2000)`.
+- `content_hash` is the SHA-256 hex digest of the chunk's UTF-8 `body`, so it is
+  stable for identical chunk text.
 - `max_chunk_size <= 0` raises `ValueError`.
 - `chunk_file` returns `[]` for skipped, binary, undecodable, or unreadable
   files; invalid Python still yields `kind="python"` plain-text chunks.
