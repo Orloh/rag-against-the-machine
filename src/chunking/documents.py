@@ -7,14 +7,20 @@ from collections.abc import Sequence
 
 from .base import Chunk, Kind, _emit_span
 
+# (start, end, raw_line) character span of one line, end exclusive.
+_LineSpan = tuple[int, int, str]
+
+# (start, end, heading_path) block span, end exclusive.
+_Block = tuple[int, int, list[str]]
+
 HEADING_RE = re.compile(r"^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
 ADMONITION_RE = re.compile(r"^\s*(?:\?\?\?\+?|!!!)(?:\s|$)")
 FENCE_OPEN_RE = re.compile(r"^(\s*)(`{3,}|~{3,})")
 
 
-def _line_spans(text: str) -> list[tuple[int, int, str]]:
+def _line_spans(text: str) -> list[_LineSpan]:
     """Return (start, end, raw_line) for every line in text."""
-    spans: list[tuple[int, int, str]] = []
+    spans: list[_LineSpan] = []
     start = 0
     for line in text.splitlines(keepends=True):
         end = start + len(line)
@@ -56,10 +62,10 @@ def _is_special_line(line: str) -> bool:
     )
 
 
-def _markdown_blocks(text: str) -> list[tuple[int, int, list[str]]]:
+def _markdown_blocks(text: str) -> list[_Block]:
     """Split Markdown text into structural blocks with heading paths."""
     lines = _line_spans(text)
-    blocks: list[tuple[int, int, list[str]]] = []
+    blocks: list[_Block] = []
     heading_stack: list[tuple[int, str]] = []
     index = 0
     total = len(lines)

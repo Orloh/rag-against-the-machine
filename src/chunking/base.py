@@ -11,6 +11,9 @@ from pydantic import BaseModel, Field
 
 Kind = Literal["python", "markdown", "text"]
 
+# Inclusive start and exclusive end character offsets into raw text.
+_Span = tuple[int, int]
+
 MAX_SOURCE_CHARS = 2000
 
 SKIP_DIRS = {
@@ -91,7 +94,7 @@ def _split_span(
     start: int,
     end: int,
     max_size: int,
-) -> list[tuple[int, int]]:
+) -> list[_Span]:
     """Split [start, end) into non-empty, non-whitespace spans <= max_size."""
     while start < end and text[start].isspace():
         start += 1
@@ -100,7 +103,7 @@ def _split_span(
     if start >= end:
         return []
 
-    spans: list[tuple[int, int]] = []
+    spans: list[_Span] = []
     pos = start
     while pos < end:
         while pos < end and text[pos].isspace():

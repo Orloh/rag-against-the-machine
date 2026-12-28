@@ -6,7 +6,7 @@ import ast
 from collections.abc import Sequence
 from pathlib import Path
 
-from .base import Chunk, _emit_span, path_tokens_for
+from .base import Chunk, _emit_span, _Span, path_tokens_for
 from .documents import _plain_chunks
 
 
@@ -46,7 +46,7 @@ def _node_span(
     text: str,
     line_starts: Sequence[int],
     node: ast.AST,
-) -> tuple[int, int]:
+) -> _Span:
     """Compute the raw character span of an AST node, including decorators."""
     start = _ast_position(
         text,
@@ -153,7 +153,7 @@ class _PythonCollector:
             max_chunk_size=self.max_chunk_size,
         )
 
-    def span_of(self, node: ast.AST) -> tuple[int, int]:
+    def span_of(self, node: ast.AST) -> _Span:
         """Return the node span including decorators."""
         return _node_span(self.text, self.line_starts, node)
 
