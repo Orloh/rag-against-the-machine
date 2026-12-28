@@ -9,7 +9,7 @@ corpus files become `Chunk` records.
 src/chunking/
 ├── __init__.py    Public API re-exports
 ├── base.py        Chunk model, constants, span splitting and construction
-├── router.py      File discovery, reading, kind dispatch, chunk-id assignment
+├── router.py      File discovery, reading, kind registry/dispatch, chunk ids
 ├── documents.py   Markdown block detection and plain-text chunking
 └── code.py        Python AST chunking via _PythonCollector
 ```
@@ -40,8 +40,9 @@ It re-exports:
 - Markdown regexes: `HEADING_RE`, `ADMONITION_RE`, `FENCE_OPEN_RE`
 
 Private helpers (`_emit_span`, `_split_span`, `_make_chunk`, `_markdown_blocks`,
-`_markdown_chunks`, `_plain_chunks`, `_python_chunks`, `_PythonCollector`) stay
-inside their modules.
+`_markdown_chunks`, `_plain_chunks`, `_python_chunks`, `_PythonCollector`,
+`_KindSpec`, `_chunk_python`, `_chunk_markdown`, `_KIND_SPECS`) stay inside
+their modules.
 
 ## End-to-End Flow
 
@@ -57,10 +58,10 @@ flowchart TD
     F -- no: text --> G["chunk_text(text, str(file_path), max_chunk_size, kind, start_chunk_id)"]
     G --> H["Validate max_chunk_size > 0; limit = min(max_chunk_size, 2000)"]
     H --> I["path_tokens_for(file_path)"]
-    I --> J{"selected kind"}
-    J -- python --> K["_python_chunks(...)"]
-    J -- markdown --> L["_markdown_chunks(...)"]
-    J -- text --> M["_plain_chunks(...)"]
+    I --> J{"_KIND_SPECS lookup selected kind"}
+    J -- python --> K["_chunk_python -> _python_chunks(...)"]
+    J -- markdown --> L["_chunk_markdown -> _markdown_chunks(...)"]
+    J -- text / unknown --> M["_plain_chunks(...)"]
     K -. "SyntaxError or no chunks" .-> M
     K --> N["_emit_span -> _split_span -> _make_chunk"]
     L --> N
@@ -79,7 +80,8 @@ Two entry styles exist:
 
 ## Common Emission Pipeline
 
-All three chunkers converge on `base._emit_span`:
+All chunkers (currently Python, Markdown, and plain text) converge on
+`base._emit_span`:
 
 ```text
 semantic span [start, end) + metadata
@@ -168,11 +170,38 @@ placeholder `0` from `_make_chunk` is temporary.
 
 ## Module: `router.py`
 
+### Kind registry
+
+Chunker dispatch is table-driven rather than branching on kind strings:
+
+- **`_Chunker`** is the shared callable signature
+  `(text, file_path, max_chunk_size, start_chunk_id, kind, path_tokens) ->
+  list[Chunk]`.
+- **`_KindSpec(suffixes, chunker)`** is a frozen dataclass pairing one `Kind`
+  with its lowercase file suffixes and chunker function.
+- **`_chunk_python`** and **`_chunk_markdown`** adapt `_python_chunks` and
+  `_markdown_chunks` (which do not need a `kind` argument) to the `_Chunker`
+  signature. `_plain_chunks` already matches it directly.
+- **`_KIND_SPECS: dict[Kind, _KindSpec]`** is the single registration point:
+  - `"python"`: `(".py",)` → `_chunk_python`
+  - `"markdown"`: `(".md", ".markdown")` → `_chunk_markdown`
+  - `"text"`: `()` → `_plain_chunks` (suffixless default/fallback)
+- **`_DEFAULT_KIND: Kind = "text"`** is used when no suffix matches.
+- **`_KIND_BY_SUFFIX: dict[str, Kind]`** is derived from `_KIND_SPECS` by
+  inverting each spec's `suffixes` tuple, so suffix routing and chunker
+  dispatch cannot drift apart.
+
+To add a new kind (for example C code or another document format): add the
+value to `Kind` in `base.py`, implement a chunker matching `_Chunker`, and add
+one `_KindSpec` entry to `_KIND_SPECS` with its suffixes and chunker.
+`infer_kind` and `chunk_text` require no changes.
+
 ### Functions
 
 - **`infer_kind(file_path: str) -> Kind`**
-  Lowercases `Path(file_path).suffix`: `.py` → `"python"`; `.md`/`.markdown` →
-  `"markdown"`; everything else → `"text"`.
+  Lowercases `Path(file_path).suffix` and looks it up in `_KIND_BY_SUFFIX`:
+  `.py` → `"python"`; `.md`/`.markdown` → `"markdown"`; everything else falls
+  back to `_DEFAULT_KIND` (`"text"`).
 
 - **`_is_skipped_path(path: Path) -> bool`**
   Returns `True` when any path part is in `SKIP_DIRS`, the filename is
@@ -195,7 +224,9 @@ placeholder `0` from `_make_chunk` is temporary.
   2. Caps the effective limit with `min(max_chunk_size, MAX_SOURCE_CHARS)`.
   3. Selects `kind` if supplied, else infers from `file_path`.
   4. Computes `path_tokens_for(file_path)`.
-  5. Dispatches to `_python_chunks`, `_markdown_chunks`, or `_plain_chunks`.
+  5. Looks up `_KIND_SPECS[selected_kind]` and dispatches through the spec's
+     `chunker` with the shared `_Chunker` arguments; falls back to
+     `_plain_chunks` if no spec is registered.
   6. Reassigns `chunk.chunk_id` using `enumerate(chunks, start=start_chunk_id)`.
   7. Returns the chunks.
 
@@ -356,8 +387,9 @@ placeholder `0` from `_make_chunk` is temporary.
 
 ## Test Coverage Map
 
-- `tests/test_chunking.py` exercises path tokenization, Python decorators and
-  docstrings, class headers/methods, oversized splits, syntax-error fallback,
-  Markdown heading paths and protected blocks, fence heading suppression,
-  plain-text fallback, the 2000-character cap, empty input, chunk id offsets,
-  and discovery/skip rules.
+- `tests/test_chunking.py` exercises path tokenization, suffix-to-kind
+  inference for known and unknown extensions, Python decorators and docstrings,
+  class headers/methods, oversized splits, syntax-error fallback, Markdown
+  heading paths and protected blocks, fence heading suppression, plain-text
+  fallback, the 2000-character cap, empty input, chunk id offsets, and
+  discovery/skip rules.
